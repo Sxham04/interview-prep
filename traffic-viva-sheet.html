@@ -32,6 +32,7 @@
   <li><a href="#res">Results</a></li>
   <li><a href="#code">Code walkthrough</a></li>
   <li><a href="#test">Testing</a></li>
+  <li><a href="#demo">Live demonstration</a></li>
   <li><a href="#report">Report structure</a></li>
   <li><a href="#limits">Limitations and future work</a></li>
   <li><a href="#qa">Likely viva questions</a></li>
@@ -80,6 +81,14 @@
   <li>The simulator is a <b>black box</b>: no formula or gradient links timings to objectives. A GA only needs to evaluate solutions, so it fits.</li>
   <li>A GA keeps a <b>population</b>, so one run can return a whole set of trade-off plans (the Pareto front).</li>
 </ul>
+<div class="def"><b>Optimisation, not ML training:</b> there is no dataset and nothing is learned from examples. The GA <b>searches</b> for good signal timings: it proposes plans, the simulator scores them, and better plans are evolved. The output is the timing table itself (cycle, greens, offsets), not a model that predicts. Say "optimisation run", never "training".</div>
+<table>
+<tr><th>ML model (e.g. a CNN)</th><th>This project</th></tr>
+<tr><td>Learns weights from training data</td><td>No data; evolves candidate solutions</td></tr>
+<tr><td>Gradient descent on a loss</td><td>Selection, crossover, mutation on 4 objectives</td></tr>
+<tr><td>Output: a model used for predictions</td><td>Output: 19 numbers = one signal plan, loaded into controllers</td></tr>
+<tr><td>Test set checks generalisation</td><td>30 unseen random-traffic seeds check the plan (the closest ML-like step)</td></tr>
+</table>
 
 <!-- ============================================================ -->
 <h2 id="terms">4. Traffic signal terms</h2>
@@ -444,7 +453,59 @@ poisson = np.array([traffic.simulate(plans, seed=s) for s in range(30)])</pre>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="report">17. Report structure</h2>
+<h2 id="demo">17. Live demonstration</h2>
+<p>The full experiment (<code>main.py</code>) takes ~17 minutes, which is too long for a viva. <code>demo.py</code> runs <b>one</b> NSGA-II search with population 100 for 150 generations, then tests the result. It takes about 30 seconds.</p>
+<h3>Before the viva</h3>
+<ul>
+  <li>Laptop charged; other heavy apps closed.</li>
+  <li>Terminal already open in <code>D:\files\stud\evo\traffic_signal_moga</code>.</li>
+  <li>Run <code>python demo.py</code> once beforehand, so the libraries load fast during the real demo.</li>
+  <li>Keep <code>results/</code> (figures, <code>RESULTS.md</code>) and <code>Project_Report.docx</code> open as a backup.</li>
+  <li>If a new PC: <code>pip install -r requirements.txt</code> (NumPy, Matplotlib).</li>
+</ul>
+<h3>Demo script</h3>
+<ol class="steps">
+  <li><b>Run the checks</b>: <code>python test_project.py</code> → "12 checks passed" in ~1 s. Say: "these confirm the sorting, operators and simulator are correct."</li>
+  <li><b>Run the demo</b>: <code>python demo.py</code>. While it runs, explain: "100 random plans, each simulated for 35 minutes of traffic; NSGA-II evolves them for 150 generations."</li>
+  <li><b>Read the progress lines</b>: <code>gen 0 … gen 150</code> show best waiting falling (≈ 215 → 27 s/veh) and the front growing to 100 plans. That is evolution happening.</li>
+  <li><b>Read the two tables</b>: smooth demand (what the search optimised) and Poisson traffic (10 unseen seeds). Point at the "Change vs Webster" line.</li>
+  <li><b>Read the selected plan</b>: common cycle and each junction's greens and offset.</li>
+  <li><b>Close the plot window</b> after explaining it: left = Pareto front vs baselines, right = queued vehicles over time.</li>
+</ol>
+<h3>Expected output (seed 1, default settings)</h3>
+<pre>gen 150: front size 100, best waiting   27.3 s/veh, best fuel   88.9 mL/veh
+Search took ~25 s and found 100 Pareto-optimal plans.
+Change vs Webster: Congestion -36.7 %, Waiting -35.3 %, Fuel -4.9 %, NOx -2.2 %
+Selected plan: common cycle 44 s</pre>
+<p>Only the time depends on the computer; the numbers are the same every run because the seed is fixed. They are close to the full experiment (−30.8 % waiting) but not identical: the demo uses one run and 10 Poisson seeds instead of 11 runs and 30 seeds.</p>
+<h3>Safe "what if" requests</h3>
+<table>
+<tr><th>Instructor asks</th><th>Run</th><th>What you'll see</th></tr>
+<tr><td>"What if the GA runs for fewer generations?"</td><td><code>python demo.py --gens 40</code> (~10 s)</td><td>Only 7 front plans, cycle 75 s, waiting just −6.3 % vs Webster. Shows evolution needs time.</td></tr>
+<tr><td>"What about lighter traffic?"</td><td><code>python demo.py --demand 0.8</code></td><td>Waiting −35.4 %, congestion −39.7 % vs Webster, cycle 40 s.</td></tr>
+<tr><td>"Run it with a different random seed."</td><td><code>python demo.py --seed 5</code></td><td>A different run with similar results: the method is not luck.</td></tr>
+<tr><td>"Change the population size."</td><td><code>python demo.py --pop 50</code></td><td>Faster, usually a slightly weaker front.</td></tr>
+<tr><td>"Text only, no window."</td><td><code>python demo.py --no-plot</code></td><td>Same output, no plot.</td></tr>
+</table>
+<div class="tip">Avoid <code>--demand 1.2</code> unless asked. When the GA re-optimises for 120 % demand it does <b>worse</b> than Webster (+77.9 % waiting in our test). See Q39 for the explanation, which is a good answer if they ask.</div>
+<h3>"Show me in the code" — where to point</h3>
+<table class="mono">
+<tr><th>They ask about</th><th>Open</th></tr>
+<tr><td>Chromosome decoding</td><td>traffic.py:117 decode</td></tr>
+<tr><td>The simulation loop</td><td>traffic.py:147 for t in range(...)</td></tr>
+<tr><td>Routing matrix</td><td>traffic.py:47 build_routing</td></tr>
+<tr><td>Webster baseline</td><td>traffic.py:188 webster_plan</td></tr>
+<tr><td>Non-dominated sorting</td><td>nsga2.py:9 pareto_rank</td></tr>
+<tr><td>Crowding distance</td><td>nsga2.py:23 crowding_distance</td></tr>
+<tr><td>SBX / mutation</td><td>nsga2.py:45 crossover, nsga2.py:58 mutate</td></tr>
+<tr><td>Main GA loop / elitism</td><td>nsga2.py:67 nsga2, line 85 lexsort</td></tr>
+<tr><td>Choosing the final plan</td><td>main.py:238</td></tr>
+</table>
+<h3>If something goes wrong</h3>
+<p>Stay calm and switch to the saved results: open <code>results/RESULTS.md</code> and the PNG figures from the full 11-run experiment, then walk through them using section 14.</p>
+
+<!-- ============================================================ -->
+<h2 id="report">18. Report structure</h2>
 <table>
 <tr><th>Chapter</th><th>Contents</th></tr>
 <tr><td>1. Introduction</td><td>Background, problem statement, objective, project description</td></tr>
@@ -457,7 +518,7 @@ poisson = np.array([traffic.simulate(plans, seed=s) for s in range(30)])</pre>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="limits">18. Limitations and future work</h2>
+<h2 id="limits">19. Limitations and future work</h2>
 <div class="two">
 <div>
 <h3>Limitations</h3>
@@ -484,7 +545,7 @@ poisson = np.array([traffic.simulate(plans, seed=s) for s in range(30)])</pre>
 </div>
 
 <!-- ============================================================ -->
-<h2 id="qa">19. Likely viva questions</h2>
+<h2 id="qa">20. Likely viva questions</h2>
 
 <h3>Basics</h3>
 <p><b>Q1. What is your project about?</b></p>
@@ -568,8 +629,16 @@ poisson = np.array([traffic.simulate(plans, seed=s) for s in range(30)])</pre>
 <p><b>Q36. Could this work on a real city?</b></p>
 <div class="ans">Not directly. It would need real road geometry and traffic counts, calibrated emissions, pedestrian phases, and validation in a microscopic simulator such as SUMO. The method itself transfers: only the simulator inside the fitness function changes.</div>
 
+<h3>Demo and "is it ML?"</h3>
+<p><b>Q37. Is this a machine learning model? Does it need training?</b></p>
+<div class="ans">No. There is no training data and nothing learns from examples. NSGA-II is an optimisation method: it proposes signal plans, the traffic simulator scores them, and better plans are evolved over generations. The output is the final timing table, not a predictive model. The closest ML-like step is testing the plan on 30 unseen random-traffic seeds.</div>
+<p><b>Q38. Why does a short run give worse results?</b></p>
+<div class="ans">With only 40 generations (<code>demo.py --gens 40</code>) the population has not converged: the front has 7 plans, the cycle is still 75 s, and waiting is only 6.3 % better than Webster. With 150 generations it reaches −35.3 %. Evolution needs enough generations to refine the offsets.</div>
+<p><b>Q39. What happens if you re-optimise for 120 % demand?</b></p>
+<div class="ans">In our quick test the GA did worse than Webster (+77.9 % waiting) and settled on a 40 s cycle. At 120 % demand J4 needs about 93 % usable green, so (C − 8)/C ≥ 0.93 means C ≥ ~114 s. Only the narrow range 114–120 s can work, and random starting plans almost never land there, so the GA converges to a poor short-cycle region. Fixes: seed the population with Webster's plan, raise the cycle limit, or run longer with more diversity. This is a real limitation of an unseeded search in overloaded conditions.</div>
+
 <!-- ============================================================ -->
-<h2 id="nums">20. Numbers to remember</h2>
+<h2 id="nums">21. Numbers to remember</h2>
 <div class="two">
 <table class="mono">
 <tr><th>Setup</th><th class="c">Value</th></tr>
@@ -603,7 +672,7 @@ poisson = np.array([traffic.simulate(plans, seed=s) for s in range(30)])</pre>
 </table>
 </div>
 
-<footer>Prints cleanly on A4 (Ctrl+P). Night before: read sections 1, 6, 7, 10, 14 and 19.</footer>
+<footer>Prints cleanly on A4 (Ctrl+P). Night before: read sections 1, 3, 6, 7, 10, 14, 17 and 20.</footer>
 </main>
 </body>
 </html>
